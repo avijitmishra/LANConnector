@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LAN Connector Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100">
+    <div class="container mx-auto px-4 py-8">
+        <h1 class="text-3xl font-bold mb-8">LAN Connector Dashboard</h1>
+        
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <!-- Scan Control Panel -->
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-xl font-semibold mb-4">Scan Control</h2>
+                <button onclick="runScan()" 
+                        class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded">
+                    Run New Scan
+                </button>
+                <div id="scanStatus" class="mt-4 text-sm text-gray-600"></div>
+            </div>
+
+            <!-- Latest Scan Results -->
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-xl font-semibold mb-4">Latest Scan</h2>
+                <div id="latestScan" class="text-sm">
+                    <p class="text-gray-500">No scan data available. Run a scan first.</p>
+                </div>
+            </div>
+
+            <!-- Device List -->
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-xl font-semibold mb-4">Devices Found</h2>
+                <div id="deviceList" class="space-y-2">
+                    <p class="text-gray-500">No devices found yet.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Raw Data -->
+        <div class="mt-8 bg-white p-6 rounded-lg shadow-md">
+            <h2 class="text-xl font-semibold mb-4">Raw Data</h2>
+            <pre id="rawData" class="bg-gray-100 p-4 rounded text-xs overflow-x-auto"></pre>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:8001';
+
+        // Update the UI with the latest scan results
+        async function updateLatestScan() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/scan/latest`);
+                if (!response.ok) {
+                    throw new Error('No scan data available');
+                }
+                const data = await response.json();
+                
+                // Update latest scan info
+                document.getElementById('latestScan').innerHTML = `
+                    <p><strong>Time:</strong> ${new Date(data.timestamp).toLocaleString()}</p>
+                    <p><strong>Local IP:</strong> ${data.local_ip}</p>
+                    <p><strong>Gateway:</strong> ${data.gateway}</p>
+                    <p><strong>Devices Found:</strong> ${data.num_devices}</p>
+                `;
+
+                // Update device list
+                const devices = JSON.parse(data.raw_data).devices || [];
+                const deviceList = document.getElementById('deviceList');
+                
+                if (devices.length > 0) {
+                    deviceList.innerHTML = devices.map(device => `
+                        <div class="p-2 border-b border-gray-200">
+                            <p class="font-medium">${device.hostname || 'Unknown Device'}</p>
+                            <p class="text-sm text-gray-600">${device.ip} • ${device.mac || 'No MAC'}</p>
+                            ${device.vendor ? `<p class="text-xs text-gray-500">${device.vendor}</p>` : ''}
+                        </div>
+                    `).join('');
+                } else {
+                    deviceList.innerHTML = '<p class="text-gray-500">No devices found.</p>';
+                }
+
+                // Update raw data
+                document.getElementById('rawData').textContent = JSON.stringify(JSON.parse(data.raw_data), null, 2);
+            } catch (error) {
+                console.error('Error fetching latest scan:', error);
+            }
+        }
+
+        // Run a new scan
+        async function runScan() {
+            const statusEl = document.getElementById('scanStatus');
+            statusEl.textContent = 'Starting scan...';
+            statusEl.className = 'mt-4 text-sm text-blue-600';
+
+            try {
+                // In a real implementation, you would start the LAN scanner here
+                // For now, we'll simulate a scan by waiting a few seconds
+                await new Promise(resolve => setTimeout(resolve, 3000));
+                
+                // After scan completes, update the UI
+                statusEl.textContent = 'Scan completed!';
+                statusEl.className = 'mt-4 text-sm text-green-600';
+                
+                // Refresh the latest scan data
+                await updateLatestScan();
+            } catch (error) {
+                console.error('Scan failed:', error);
+                statusEl.textContent = `Error: ${error.message}`;
+                statusEl.className = 'mt-4 text-sm text-red-600';
+            }
+        }
+
+        // Initialize the page
+        document.addEventListener('DOMContentLoaded', () => {
+            updateLatestScan();
+        });
+    </script>
+</body>
+</html>
